@@ -85,7 +85,6 @@ export async function saveProductToSupabase(product: Product): Promise<Product> 
 
 export async function deleteProductFromSupabase(productId: string): Promise<void> {
   if (!supabaseClient) throw new Error('Supabase is not configured.');
-  const { data, error } = await supabaseClient.from('products').delete().eq('id', productId).select('id').maybeSingle();
+  const { error } = await supabaseClient.from('products').delete().eq('id', productId);
   if (error) throw error;
-  if (!data) throw new Error('No product was deleted. Check that this account has admin delete permission.');
 }
