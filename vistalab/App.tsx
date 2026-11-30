@@ -169,8 +169,6 @@ function mergeSuppliedProducts(existing: Product[]): Product[] {
     const index = merged.findIndex((product) => product.code?.trim() === supplied.code);
     if (index < 0) {
       merged.push(supplied);
-    } else {
-      merged[index] = { ...merged[index], ...supplied, id: merged[index].id, image: merged[index].image ?? supplied.image };
     }
   }
   return merged;
@@ -617,7 +615,7 @@ export default function App() {
       try { productCatalogWasInitialized = window.localStorage.getItem(productCatalogInitializedKey) === 'true'; } catch { /* Local storage may be disabled. */ }
       if (remoteProducts.length || productCatalogWasInitialized) {
         productBaseline.current = new Map(remoteProducts.map((product) => [product.id, JSON.stringify(product)]));
-        setProducts(mergeSuppliedProducts(remoteProducts));
+        setProducts(remoteProducts);
       } else {
         // The first admin who visits after setup imports this browser's existing catalog.
         productBaseline.current = new Map();
