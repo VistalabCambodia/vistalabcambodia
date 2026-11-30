@@ -310,7 +310,7 @@ function ProductDescriptionEditor({ value, onChange, label, placeholder }: {
         data-placeholder={placeholder}
         onInput={(event) => onChange(sanitizeDescriptionHtml(event.currentTarget.innerHTML))}
         onPaste={handlePaste}
-        className="min-h-24 whitespace-pre-wrap p-3 text-xs leading-relaxed text-slate-900 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 [&_h3]:my-1 [&_h3]:text-xs [&_h3]:font-bold [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5"
+        className="min-h-32 whitespace-pre-wrap p-3 text-sm leading-relaxed text-slate-900 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 [&_h3]:my-1 [&_h3]:text-sm [&_h3]:font-bold [&_p]:my-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5"
       />
     </div>
   );
@@ -586,6 +586,10 @@ export default function App() {
   const [editingBrand, setEditingBrand] = useState<Brand | null>(null);
   const [brandSaving, setBrandSaving] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProductSaving, setEditingProductSaving] = useState(false);
+  const [editingProductError, setEditingProductError] = useState('');
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [productAdminSearch, setProductAdminSearch] = useState('');
   const [editingNews, setEditingNews] = useState<NewsArticle | null>(null);
   const [newProductImage, setNewProductImage] = useState('');
   const [newProductSaving, setNewProductSaving] = useState(false);
@@ -821,6 +825,11 @@ export default function App() {
 
   const t = translations[lang];
   const tx = (english: string, khmer: string) => lang === 'KH' ? khmer : english;
+  const productSearchQuery = productAdminSearch.trim().toLocaleLowerCase();
+  const filteredAdminProducts = products.filter((product) =>
+    !productSearchQuery || [product.code, product.name_en, product.name_kh, product.brand, product.category]
+      .some((value) => value?.toLocaleLowerCase().includes(productSearchQuery))
+  );
 
   const handleDownloadBackup = async () => {
     if (!adminAuthenticated || backupLoading) return;
@@ -2818,7 +2827,7 @@ export default function App() {
                 <p className="mt-1">{tx('Run supabase/product_catalog_setup.sql in the Supabase SQL Editor, then retry. Details:', 'សូមដំណើរការ supabase/product_catalog_setup.sql ក្នុង Supabase SQL Editor រួចសាកល្បងម្ដងទៀត។ ព័ត៌មានលម្អិត៖')} {productsDatabaseError}</p>
                 <p className="mt-1 break-all text-xs text-amber-800">Connected Supabase project: {supabaseProjectHost}</p>
                 <button type="button" onClick={() => setProductsRetry((attempt) => attempt + 1)} className="mt-3 rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-sm">{tx('Retry connection', 'ព្យាយាមតភ្ជាប់ម្ដងទៀត')}</button>
-              </> : <p>{productsSyncing ? tx('Saving products and pictures to Supabase…', 'កំពុងរក្សាទុកផលិតផល និងរូបភាពទៅ Supabase…') : tx('Products are connected to Supabase. When you publish or edit a product, its details and picture sync for every visitor.', 'ផលិតផលបានភ្ជាប់ទៅ Supabase។ ពេលអ្នកបោះពុម្ព ឬកែផលិតផល ព័ត៌មាន និងរូបភាពនឹងធ្វើសមកាលកម្មសម្រាប់អ្នកទស្សនាទាំងអស់។')}</p>}
+              </> : <p>{!productsLoaded ? tx('Loading products from Supabase…', 'កំពុងផ្ទុកផលិតផលពី Supabase…') : productsSyncing ? tx('Saving products and pictures to Supabase…', 'កំពុងរក្សាទុកផលិតផល និងរូបភាពទៅ Supabase…') : tx('Products are connected to Supabase. When you publish or edit a product, its details and picture sync for every visitor.', 'ផលិតផលបានភ្ជាប់ទៅ Supabase។ ពេលអ្នកបោះពុម្ព ឬកែផលិតផល ព័ត៌មាន និងរូបភាពនឹងធ្វើសមកាលកម្មសម្រាប់អ្នកទស្សនាទាំងអស់។')}</p>}
             </div>}
             {/* Quick Product Creator CMS */}
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
@@ -2908,77 +2917,133 @@ export default function App() {
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
               <div>
                 <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#202124]"><Package className="h-5 w-5 shrink-0 text-green-500" aria-hidden="true" />{tx('Edit Products', 'កែសម្រួលផលិតផល')}</h2>
-                <p className="text-xs text-slate-500">{tx('Update product names, details, and pictures shown in the catalog.', 'កែឈ្មោះ ព័ត៌មានលម្អិត និងរូបភាពផលិតផលដែលបង្ហាញក្នុងកាតាឡុក។')}</p>
+                <p className="mt-1 text-sm text-slate-500">{tx('Find a product, edit its details, and save it to the shared catalog.', 'ស្វែងរកផលិតផល កែព័ត៌មាន រួចរក្សាទុកទៅក្នុងកាតាឡុករួម។')} <span className="font-semibold text-slate-700">{products.length}</span> {tx('products', 'ផលិតផល')}</p>
               </div>
+              <label className="relative block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={productAdminSearch}
+                  onChange={(event) => setProductAdminSearch(event.target.value)}
+                  placeholder={tx('Search by product, code, or brand…', 'ស្វែងរកតាមឈ្មោះ កូដ ឬម៉ាកផលិតផល…')}
+                  aria-label={tx('Search products', 'ស្វែងរកផលិតផល')}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-green-600 focus:bg-white focus:ring-2 focus:ring-green-100"
+                />
+              </label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {products.map((product) => (
+                {filteredAdminProducts.map((product) => (
                   <div key={product.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3">
-                    {product.image ? <img src={product.image} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${product.imageBg} text-[9px] font-bold text-slate-600`}>{product.imageBadge}</div>}
-                    <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-800">{product.name_en}</span>
-                    <button type="button" onClick={() => setEditingProduct({ ...product, specs: normalizeProductDescriptionInput(product.specs), specs_kh: product.specs_kh ? normalizeProductDescriptionInput(product.specs_kh) : undefined })} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200">{tx('Edit', 'កែសម្រួល')}</button>
-                    <button type="button" aria-label={`Delete ${product.name_en}`} title={tx('Delete product', 'លុបផលិតផល')} onClick={async () => {
+                    {product.image ? <img src={product.image} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-slate-100 object-contain p-1" /> : <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${product.imageBg} text-[9px] font-bold text-slate-600`}>{product.imageBadge}</div>}
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-bold leading-snug text-slate-800">{product.name_en}</p>
+                      <p className="mt-1 truncate text-xs text-slate-500">{product.brand}{product.code ? ` · ${product.code}` : ''}</p>
+                    </div>
+                    <button type="button" onClick={() => {
+                      setEditingProduct({ ...product, specs: normalizeProductDescriptionInput(product.specs), specs_kh: product.specs_kh ? normalizeProductDescriptionInput(product.specs_kh) : undefined });
+                      setEditingProductError('');
+                    }} className="shrink-0 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200">{tx('Edit', 'កែសម្រួល')}</button>
+                    <button type="button" disabled={Boolean(deletingProductId)} aria-label={deletingProductId === product.id ? tx('Deleting product', 'កំពុងលុបផលិតផល') : `Delete ${product.name_en}`} title={tx('Delete product', 'លុបផលិតផល')} onClick={async () => {
                       if (!window.confirm(tx(`Delete ${product.name_en}? This cannot be undone.`, `លុប ${product.name_en} មែនទេ?`))) return;
+                      setDeletingProductId(product.id);
                       try {
                         if (supabaseClient) await deleteProductFromSupabase(product.id);
-                        const remainingProducts = products.filter((item) => item.id !== product.id);
-                        setProducts(remainingProducts);
+                        setProducts((current) => current.filter((item) => item.id !== product.id));
                         try {
-                          window.localStorage.setItem('vistalab.products', JSON.stringify(remainingProducts));
+                          window.localStorage.setItem('vistalab.products', JSON.stringify(products.filter((item) => item.id !== product.id)));
                           if (supabaseClient) window.localStorage.setItem('vistalab.products.supabaseInitialized', 'true');
                         } catch { /* Local storage may be disabled. */ }
                         if (editingProduct?.id === product.id) setEditingProduct(null);
                         triggerToast(tx('Product deleted.', 'បានលុបផលិតផល។'));
                       } catch (error) {
                         triggerToast(getSupabaseErrorMessage(error, 'Could not delete product.'));
+                      } finally {
+                        setDeletingProductId(null);
                       }
-                    }} className="rounded-lg p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
+                    }} className="rounded-lg p-2 text-red-700 hover:bg-red-50 disabled:cursor-wait disabled:opacity-50">
+                      {deletingProductId === product.id ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    </button>
                   </div>
                 ))}
+                {filteredAdminProducts.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 sm:col-span-2 lg:col-span-3">{tx('No products match your search.', 'រកមិនឃើញផលិតផលដែលត្រូវនឹងការស្វែងរកទេ។')}</p>}
               </div>
 
               {editingProduct && (
-                <Modal label={tx('Edit product', 'កែសម្រួលផលិតផល')} onClose={() => setEditingProduct(null)} size="xl" closeOnBackdrop className="!max-w-4xl !overflow-hidden !p-0">
+                <Modal label={tx('Edit product', 'កែសម្រួលផលិតផល')} onClose={() => { if (!editingProductSaving) setEditingProduct(null); }} size="xl" className="!max-w-4xl !overflow-hidden !p-0">
                 <div className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 flex-col">
                 <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-7">
                   <div>
                     <h3 className="text-base font-extrabold text-[#202124]">{tx('Edit Product', 'កែសម្រួលផលិតផល')}</h3>
                     <p className="mt-1 max-w-xl truncate text-xs text-slate-500">{editingProduct.name_en}</p>
                   </div>
-                  <button type="button" onClick={() => setEditingProduct(null)} aria-label={tx('Close edit product', 'បិទការកែសម្រួលផលិតផល')} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X className="h-5 w-5" /></button>
+                  <button type="button" disabled={editingProductSaving} onClick={() => setEditingProduct(null)} aria-label={tx('Close edit product', 'បិទការកែសម្រួលផលិតផល')} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"><X className="h-5 w-5" /></button>
                 </div>
                 <form
-                  onSubmit={(event) => {
+                  onSubmit={async (event) => {
                     event.preventDefault();
-                    setProducts((current) => current.map((product) => product.id === editingProduct.id ? editingProduct : product));
-                    setEditingProduct(null);
-                    triggerToast(tx('Product saved.', 'បានរក្សាទុកផលិតផល។'));
+                    if (editingProductSaving) return;
+                    setEditingProductSaving(true);
+                    setEditingProductError('');
+                    setProductsDatabaseError('');
+                    if (supabaseClient) setProductsSyncing(true);
+                    try {
+                      const saved = supabaseClient ? await saveProductToSupabase(editingProduct) : editingProduct;
+                      if (supabaseClient) productBaseline.current.set(saved.id, JSON.stringify(saved));
+                      setProducts((current) => current.map((product) => product.id === saved.id ? saved : product));
+                      setEditingProduct(null);
+                      triggerToast(supabaseClient
+                        ? tx('Product saved to the shared catalog.', 'បានរក្សាទុកផលិតផលទៅក្នុងកាតាឡុករួម។')
+                        : tx('Product saved in this browser.', 'បានរក្សាទុកផលិតផលក្នុងកម្មវិធីរុករកនេះ។'));
+                    } catch (error) {
+                      const message = getSupabaseErrorMessage(error, 'Could not save this product.');
+                      setEditingProductError(message);
+                      setProductsDatabaseError(message);
+                    } finally {
+                      setEditingProductSaving(false);
+                      setProductsSyncing(productsInFlight.current.size > 0);
+                    }
                   }}
-                  className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto overscroll-contain p-5 sm:grid-cols-2 sm:p-7"
+                  className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto overscroll-contain p-5 sm:grid-cols-2 sm:gap-5 sm:p-7"
                 >
-                  <input aria-label="Product code" placeholder={tx('Product code (optional)', 'កូដផលិតផល (ស្រេចចិត្ត)')} value={editingProduct.code ?? ''} onChange={(event) => setEditingProduct({ ...editingProduct, code: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs" />
-                  <input required aria-label="Product name in English" placeholder={tx('Product name (English)', 'ឈ្មោះផលិតផល (អង់គ្លេស)')} value={editingProduct.name_en} onChange={(event) => setEditingProduct({ ...editingProduct, name_en: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs" />
-                  <input aria-label="Product name in Khmer" placeholder={tx('Product name (Khmer)', 'ឈ្មោះផលិតផល (ខ្មែរ)')} value={editingProduct.name_kh} onChange={(event) => setEditingProduct({ ...editingProduct, name_kh: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs" />
-                  <select aria-label="Product brand" value={editingProduct.brand} onChange={(event) => setEditingProduct({ ...editingProduct, brand: event.target.value })} className="rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Product code (optional)', 'កូដផលិតផល (ស្រេចចិត្ត)')}
+                    <input aria-label="Product code" value={editingProduct.code ?? ''} onChange={(event) => setEditingProduct({ ...editingProduct, code: event.target.value })} className="rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Product name (English)', 'ឈ្មោះផលិតផល (អង់គ្លេស)')}
+                    <input required aria-label="Product name in English" value={editingProduct.name_en} onChange={(event) => setEditingProduct({ ...editingProduct, name_en: event.target.value })} className="rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Product name (Khmer)', 'ឈ្មោះផលិតផល (ខ្មែរ)')}
+                    <input aria-label="Product name in Khmer" value={editingProduct.name_kh} onChange={(event) => setEditingProduct({ ...editingProduct, name_kh: event.target.value })} className="rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Brand', 'ម៉ាក')}
+                  <select aria-label="Product brand" value={editingProduct.brand} onChange={(event) => setEditingProduct({ ...editingProduct, brand: event.target.value })} className="rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100">
                     {brands.map((brand) => <option key={brand.id} value={brand.name}>{brand.name}</option>)}
                   </select>
-                  <select aria-label="Product category" value={editingProduct.category} onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })} className="rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Category', 'ប្រភេទ')}
+                  <select aria-label="Product category" value={editingProduct.category} onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })} className="rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100">
                     {productCategories.filter((category) => category !== 'All').map((category) => <option key={category} value={category}>{category}</option>)}
                   </select>
-                  <input aria-label="Product origin" placeholder={tx('Country of origin', 'ប្រទេសដើម')} value={editingProduct.origin} onChange={(event) => setEditingProduct({ ...editingProduct, origin: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs" />
-                  <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-white p-3">
-                    <ImageUpload label="Country flag for this brand" lang={lang} image={brands.find((brand) => brand.name === editingProduct.brand)?.flagImage} onChange={(flagImage) => setBrands((current) => current.map((brand) => brand.name === editingProduct.brand ? { ...brand, flagImage } : brand))} />
-                    <p className="mt-2 text-xs text-slate-500">This flag is shared by every product from the selected brand and saves with website content.</p>
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">{tx('Country of origin', 'ប្រទេសដើម')}
+                    <input aria-label="Product origin" value={editingProduct.origin} onChange={(event) => setEditingProduct({ ...editingProduct, origin: event.target.value })} className="rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100" />
+                  </label>
+                  <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <ImageUpload label={tx('Brand country flag (shared)', 'ទង់ជាតិប្រទេសរបស់ម៉ាក (ប្រើរួម)')} lang={lang} image={brands.find((brand) => brand.name === editingProduct.brand)?.flagImage} onChange={(flagImage) => setBrands((current) => current.map((brand) => brand.name === editingProduct.brand ? { ...brand, flagImage } : brand))} />
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500">{tx('This flag is shared by every product from this brand. It is saved with brand settings, not product details.', 'ទង់ជាតិនេះប្រើរួមសម្រាប់ផលិតផលទាំងអស់របស់ម៉ាកនេះ ហើយរក្សាទុកជាមួយការកំណត់ម៉ាក មិនមែនព័ត៌មានផលិតផលទេ។')}</p>
                   </div>
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
                     {tx('Pack size / packaging', 'ទំហំ / ការវេចខ្ចប់')}
-                    <input aria-label="Pack size / packaging" placeholder={tx('e.g. 12 x 750ml', 'ឧ. 12 x 750ml')} value={editingProduct.sizes ?? ''} onChange={(event) => setEditingProduct({ ...editingProduct, sizes: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs font-normal text-slate-900" />
+                    <input aria-label="Pack size / packaging" placeholder={tx('e.g. 12 x 750ml', 'ឧ. 12 x 750ml')} value={editingProduct.sizes ?? ''} onChange={(event) => setEditingProduct({ ...editingProduct, sizes: event.target.value })} className="rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-900 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-100" />
                   </label>
                   <ProductDescriptionEditor value={editingProduct.specs} onChange={(specs) => setEditingProduct({ ...editingProduct, specs })} label={tx('Product description (English)', 'ការពិពណ៌នាផលិតផល (អង់គ្លេស)')} placeholder={tx('Write product details…', 'សរសេរព័ត៌មានលម្អិតអំពីផលិតផល…')} />
                   <ProductDescriptionEditor value={editingProduct.specs_kh || ''} onChange={(specs_kh) => setEditingProduct({ ...editingProduct, specs_kh })} label={tx('Product description in Khmer', 'ការពិពណ៌នាផលិតផល (ខ្មែរ)')} placeholder={tx('Write product details…', 'សរសេរព័ត៌មានលម្អិតអំពីផលិតផល…')} />
                   <ImageUpload label={tx('Product picture', 'រូបភាពផលិតផល')} lang={lang} image={editingProduct.image} onChange={(image) => setEditingProduct({ ...editingProduct, image })} crop aspectRatio={4 / 3} />
-                  <div className="sticky bottom-0 flex gap-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur sm:col-span-2">
-                    <button type="submit" className="rounded-xl bg-green-500 px-4 py-2.5 text-xs font-extrabold text-slate-950">{tx('Save Product', 'រក្សាទុកផលិតផល')}</button>
-                    <button type="button" onClick={() => setEditingProduct(null)} className="rounded-xl bg-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700">{tx('Cancel', 'បោះបង់')}</button>
+                  {editingProductError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-2">{tx('Save failed:', 'រក្សាទុកមិនបាន៖')} {editingProductError}</p>}
+                  <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur sm:col-span-2 sm:-mx-7 sm:-mb-7 sm:px-7">
+                    <p className="text-xs text-slate-500">{editingProductSaving ? tx('Saving changes…', 'កំពុងរក្សាទុកការផ្លាស់ប្តូរ…') : tx('Save updates the shared catalog.', 'ចុចរក្សាទុក ដើម្បីធ្វើបច្ចុប្បន្នភាពកាតាឡុករួម។')}</p>
+                    <div className="flex shrink-0 gap-2">
+                    <button type="button" disabled={editingProductSaving} onClick={() => setEditingProduct(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{tx('Cancel', 'បោះបង់')}</button>
+                    <button type="submit" disabled={editingProductSaving} className="rounded-xl bg-green-700 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-green-800 disabled:cursor-wait disabled:opacity-60">{editingProductSaving ? tx('Saving…', 'កំពុងរក្សាទុក…') : tx('Save product', 'រក្សាទុកផលិតផល')}</button>
+                    </div>
                   </div>
                 </form>
                 </div>
