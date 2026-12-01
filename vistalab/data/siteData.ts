@@ -76,11 +76,13 @@ export const initialInquiries = [
 
 export const productCategories = [
   'All',
+  'Food & Confectionery',
+  'Skincare',
+  'Cosmetics & Beauty',
+  'Household Care',
   'Personal Care',
   'Baby Care',
-  'Beauty & Body Care',
-  'Household Care',
-  'Food & Confectionery'
+  'Beauty & Body Care'
 ] as const;
 
 export type Brand = typeof initialBrands[number] & { image?: string; flagImage?: string; description_kh?: string; website?: string };

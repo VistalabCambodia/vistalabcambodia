@@ -579,6 +579,7 @@ export default function App() {
   const [productsRetry, setProductsRetry] = useState(0);
   const [productsLoaded, setProductsLoaded] = useState(!supabaseClient);
   const [productsSyncing, setProductsSyncing] = useState(false);
+  const [adminProductCategoryFilter, setAdminProductCategoryFilter] = useState<typeof productCategories[number]>('All');
   const productBaseline = useRef(new Map<string, string>());
   const productsInFlight = useRef(new Set<string>());
   const [news, setNews] = useState<NewsArticle[]>(() => loadStoredArray('vistalab.news', initialNews));
@@ -855,21 +856,33 @@ export default function App() {
   }[page] ?? page);
   const categoryLabels: Record<typeof productCategories[number], string> = {
     All: t.allCategories,
+    'Food & Confectionery': t.catFood,
+    Skincare: tx('Skincare', 'ថែរក្សាស្បែក'),
+    'Cosmetics & Beauty': tx('Cosmetics & Beauty', 'គ្រឿងសម្អាង និងសម្រស់'),
     'Personal Care': t.catPersonal,
     'Baby Care': t.catBaby,
     'Beauty & Body Care': t.catBeauty,
-    'Household Care': t.catHousehold,
-    'Food & Confectionery': t.catFood
+    'Household Care': tx('Home Products', 'ផលិតផលសម្រាប់ផ្ទះ')
   };
   const localizedCategory = (category: string) => categoryLabels[category as typeof productCategories[number]] ?? category;
   const getProductCategory = (product: Product) => {
+    if (product.category === 'Skincare' || product.category === 'Cosmetics & Beauty') return product.category;
     const text = `${product.name_en} ${product.name_kh} ${product.specs}`.toLowerCase();
     if (/snack|wafer|confection|chocolate|candy|drink|beverage|noodle|biscuit|cookie|cracker|juice/.test(text)) return 'Food & Confectionery';
     if (/dishwash|dish wash|floor cleaner|surface cleaner|laundry|detergent|toilet cleaner|disinfect|household/.test(text)) return 'Household Care';
     if (/baby|infant|nappy|diaper|baby wipes|bottle cleanser/.test(text)) return 'Baby Care';
+    if (/cosmetic|makeup|make-up|lipstick|foundation|mascara|eyeliner|concealer|blush|eyeshadow|nail polish/.test(text)) return 'Cosmetics & Beauty';
+    if (/skincare|skin care|face wash|facial wash|face cleanser|facial cleanser|face cream|facial cream|face serum|facial serum|sunscreen|sunblock/.test(text)) return 'Skincare';
     if (/shower|body wash|body scrub|body lotion|goat milk|body cream/.test(text)) return 'Beauty & Body Care';
     return product.category;
   };
+  const filteredAdminProducts = products.filter((product) =>
+    adminProductCategoryFilter === 'All' || getProductCategory(product) === adminProductCategoryFilter
+  );
+  const adminProductCategoryCounts = productCategories.map((category) => ({
+    category,
+    count: category === 'All' ? products.length : products.filter((product) => getProductCategory(product) === category).length
+  }));
   const localizedProductName = (product: Product) => lang === 'KH'
     ? product.name_kh && product.name_kh !== product.name_en ? product.name_kh : 'មិនទាន់មានឈ្មោះផលិតផលជាភាសាខ្មែរ។'
     : product.name_en;
@@ -2884,13 +2897,9 @@ export default function App() {
                   {brands.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
                 </select>
                 <ImageUpload label="Country flag for selected brand" lang={lang} image={brands.find((brand) => brand.name === newProductBrand)?.flagImage} onChange={(flagImage) => setBrands((current) => current.map((brand) => brand.name === newProductBrand ? { ...brand, flagImage } : brand))} />
-              <select name="category" className="border border-slate-300 p-2.5 rounded-xl text-xs bg-white">
-                  <option value="Personal Care">{localizedCategory('Personal Care')}</option>
-                  <option value="Baby Care">{localizedCategory('Baby Care')}</option>
-                  <option value="Beauty & Body Care">{localizedCategory('Beauty & Body Care')}</option>
-                  <option value="Household Care">{localizedCategory('Household Care')}</option>
-                  <option value="Food & Confectionery">{localizedCategory('Food & Confectionery')}</option>
-                </select>
+              <select name="category" defaultValue="Personal Care" aria-label={tx('Product category', 'ប្រភេទផលិតផល')} className="border border-slate-300 p-2.5 rounded-xl text-xs bg-white">
+                {productCategories.filter((category) => category !== 'All').map((category) => <option key={category} value={category}>{localizedCategory(category)}</option>)}
+              </select>
                 <ProductDescriptionEditor value={newProductSpecs} onChange={setNewProductSpecs} label={tx('Description (English)', 'ការពិពណ៌នា (អង់គ្លេស)')} placeholder={tx('Write product details…', 'សរសេរព័ត៌មានលម្អិតអំពីផលិតផល…')} />
                 <ProductDescriptionEditor value={newProductSpecsKh} onChange={setNewProductSpecsKh} label={tx('Description (Khmer)', 'ការពិពណ៌នា (ខ្មែរ)')} placeholder={tx('Write product details…', 'សរសេរព័ត៌មានលម្អិតអំពីផលិតផល…')} />
                 <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
@@ -2908,10 +2917,24 @@ export default function App() {
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
               <div>
                 <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#202124]"><Package className="h-5 w-5 shrink-0 text-green-500" aria-hidden="true" />{tx('Edit Products', 'កែសម្រួលផលិតផល')}</h2>
-                <p className="text-xs text-slate-500">{tx('Update product names, details, and pictures shown in the catalog.', 'កែឈ្មោះ ព័ត៌មានលម្អិត និងរូបភាពផលិតផលដែលបង្ហាញក្នុងកាតាឡុក។')}</p>
+                <p className="text-xs text-slate-500">{tx('Choose a product type to browse and manage its products.', 'ជ្រើសរើសប្រភេទផលិតផល ដើម្បីមើល និងគ្រប់គ្រងផលិតផល។')}</p>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label={tx('Filter products by type', 'ត្រងផលិតផលតាមប្រភេទ')}>
+                {adminProductCategoryCounts.map(({ category, count }) => (
+                  <button
+                    key={category}
+                    type="button"
+                    aria-pressed={adminProductCategoryFilter === category}
+                    onClick={() => setAdminProductCategoryFilter(category)}
+                    className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${adminProductCategoryFilter === category ? 'border-green-700 bg-green-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-green-300 hover:bg-green-50'}`}
+                  >
+                    {categoryLabels[category]}
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${adminProductCategoryFilter === category ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>{count}</span>
+                  </button>
+                ))}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {products.map((product) => (
+                {filteredAdminProducts.map((product) => (
                   <div key={product.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3">
                     {product.image ? <img src={product.image} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${product.imageBg} text-[9px] font-bold text-slate-600`}>{product.imageBadge}</div>}
                     <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-800">{product.name_en}</span>
@@ -2934,6 +2957,7 @@ export default function App() {
                     }} className="rounded-lg p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
+                {filteredAdminProducts.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 sm:col-span-2 lg:col-span-3">{tx('No products in this category yet.', 'មិនទាន់មានផលិតផលក្នុងប្រភេទនេះទេ។')}</p>}
               </div>
 
               {editingProduct && (
@@ -2962,7 +2986,7 @@ export default function App() {
                     {brands.map((brand) => <option key={brand.id} value={brand.name}>{brand.name}</option>)}
                   </select>
                   <select aria-label="Product category" value={editingProduct.category} onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })} className="rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
-                    {productCategories.filter((category) => category !== 'All').map((category) => <option key={category} value={category}>{category}</option>)}
+                    {productCategories.filter((category) => category !== 'All').map((category) => <option key={category} value={category}>{localizedCategory(category)}</option>)}
                   </select>
                   <input aria-label="Product origin" placeholder={tx('Country of origin', 'ប្រទេសដើម')} value={editingProduct.origin} onChange={(event) => setEditingProduct({ ...editingProduct, origin: event.target.value })} className="rounded-xl border border-slate-300 p-2.5 text-xs" />
                   <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-white p-3">

@@ -73,7 +73,7 @@ The admin page is hidden from the public navigation. Open it directly at `https:
 
 After admin sign-in is configured, run [`supabase/product_catalog_setup.sql`](supabase/product_catalog_setup.sql) in the Supabase SQL Editor. This creates the product table and public image bucket with policies that let visitors read products and only approved admin accounts change them.
 
-Then open the website, sign in to the admin page, and select **Products**. If the table is empty, the existing product catalog in that browser will be uploaded automatically. After that, Supabase is the source of truth: new and edited products and their pictures sync to visitors on other devices, and deleted products stay deleted after refresh. Bundled product entries are only used when starting with an empty database. If the database setup is missing, the Products page shows a setup message and retry button.
+Then open the website, sign in to the admin page, and select **Products**. If the table is empty, the existing product catalog in that browser will be uploaded automatically. After that, Supabase is the source of truth: new and edited products and their pictures sync to visitors on other devices, and deleted products stay deleted after refresh. Bundled product entries are only used when starting with an empty database. In **Admin → Products**, assign products to type categories such as Food, Skincare, Cosmetics & Beauty, or Home Products; these categories also filter the public catalog. If the database setup is missing, the Products page shows a setup message and retry button.
 
 ## Wholesale price catalogs
 
